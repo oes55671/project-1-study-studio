@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+:root {
+  --desk-bg: #ECEAE4;
+  --paper-ivory: #FAF8F3;
+  --paper-white: #FFFFFF;
+  --paper-dark: #1E1F22;
+  --ink-primary: #1F1D1A;
+  --ink-muted: #787166;
+  --border-warm: #DFDAD0;
+  --line-soft: rgba(138, 128, 114, 0.24);
+  --line-dark: rgba(255, 255, 255, 0.12);
+  --margin-red: rgba(182, 86, 82, 0.36);
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--desk-bg);
+  color: var(--ink-primary);
+  overscroll-behavior: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+}
+
+.gn-paper {
+  box-shadow:
+    0 1px 2px rgba(24, 22, 19, 0.06),
+    0 14px 36px rgba(24, 22, 19, 0.09);
+}
+
+.gn-paper-ivory { background-color: var(--paper-ivory); color: #1F1D1A; }
+.gn-paper-white { background-color: var(--paper-white); color: #111827; }
+.gn-paper-dark  { background-color: var(--paper-dark);  color: #F3F2EE; }
+
+.gn-tpl-lined {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    var(--line-soft) 31px,
+    var(--line-soft) 32px
+  );
+  background-position: 0 56px;
+}
+
+.gn-paper-dark.gn-tpl-lined {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    var(--line-dark) 31px,
+    var(--line-dark) 32px
+  );
+}
+
+.gn-tpl-grid {
+  background-image:
+    linear-gradient(to right, var(--line-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line-soft) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.gn-paper-dark.gn-tpl-grid {
+  background-image:
+    linear-gradient(to right, var(--line-dark) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line-dark) 1px, transparent 1px);
+}
+
+.gn-tpl-dotted {
+  background-image: radial-gradient(rgba(120, 113, 102, 0.38) 1.15px, transparent 1.15px);
+  background-size: 24px 24px;
+}
+
+.gn-paper-dark.gn-tpl-dotted {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.22) 1.15px, transparent 1.15px);
+}
+
+.gn-tpl-cornell {
+  background-image:
+    linear-gradient(to bottom, transparent 55px, var(--margin-red) 55px, var(--margin-red) 57px, transparent 57px),
+    linear-gradient(to right, transparent 27%, var(--margin-red) 27%, var(--margin-red) calc(27% + 1.5px), transparent calc(27% + 1.5px)),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      var(--line-soft) 31px,
+      var(--line-soft) 32px
+    );
+  background-position: 0 0, 0 57px, 0 57px;
+}
+
+.gn-book-cover {
+  box-shadow:
+    inset 10px 0 14px -8px rgba(0, 0, 0, 0.35),
+    inset -2px 0 4px rgba(255, 255, 255, 0.12),
+    0 6px 16px rgba(24, 22, 19, 0.14);
+}

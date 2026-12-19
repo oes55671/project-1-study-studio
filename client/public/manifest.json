@@ -1,0 +1,10 @@
+{
+  "name": "project 1 — iPad Study Studio",
+  "short_name": "Study Studio",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EFECE6",
+  "theme_color": "#1F1D1A",
+  "orientation": "any"
+}
