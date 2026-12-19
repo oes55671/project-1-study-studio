@@ -19,6 +19,17 @@ export default function LibraryView({
 }: LibraryViewProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'favorites'>('all');
+  const [examDate, setExamDate] = useState<string>(
+    () => localStorage.getItem('study-exam-date') || ''
+  );
+
+  const dDayLabel = (() => {
+    if (!examDate) return '시험일 설정';
+    const diff = Math.ceil((new Date(examDate).getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000);
+    if (diff > 0) return `D-${diff}`;
+    if (diff === 0) return 'D-Day';
+    return `D+${Math.abs(diff)}`;
+  })();
 
   const filtered = notebooks.filter((nb) => {
     if (filter === 'favorites' && !nb.favorite) return false;
@@ -45,6 +56,18 @@ export default function LibraryView({
           </div>
 
           <div className="flex items-center gap-3">
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-[#DFDAD0] bg-[#F4F0E8] px-3 py-1.5 text-xs font-bold text-[#8C2D38]">
+              <span>농촌지도사 {dDayLabel}</span>
+              <input
+                type="date"
+                value={examDate}
+                onChange={(e) => {
+                  setExamDate(e.target.value);
+                  localStorage.setItem('study-exam-date', e.target.value);
+                }}
+                className="w-4 cursor-pointer opacity-60"
+              />
+            </label>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8C8478]" />
               <input

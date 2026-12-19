@@ -11,8 +11,10 @@ import {
   X,
   Check,
   Wifi,
-  WifiOff
+  WifiOff,
+  Download
 } from 'lucide-react';
+import StudyTimer from './components/StudyTimer';
 import type { PaperColor, PaperTemplate, ShapeKind, StudyNotebook, StudyPage } from './types/notebook';
 import { loadLocalNotebooks, saveLocalNotebooks } from './services/offlineStore';
 import { renderPdfToStudyPages } from './services/pdfRenderer';
@@ -69,6 +71,7 @@ export default function App() {
   const [toast, setToast] = useState('');
   const saveTimerRef = useRef<number | null>(null);
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
+  const canvasExportRef = useRef<(() => string | null) | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -298,6 +301,33 @@ export default function App() {
     }
   };
 
+  const handleExportLocalMd = () => {
+    if (!activePage || !activeNb) return;
+    const lines = [
+      `# ${activeNb.name} — ${activePage.title}`,
+      '',
+      activePage.summary ? `## 핵심 요약\n\n${activePage.summary}\n` : '',
+      activePage.noteText ? `## 학습 메모\n\n${activePage.noteText}\n` : '',
+      ...(activePage.quizzes ?? []).map((q, i) => `### Q${i + 1}. ${q.question}\n- 정답: ${q.answer}\n`)
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${activeNb.name}_${activePage.title}.md`;
+    a.click();
+    showToast('마크다운(.md) 파일로 저장했습니다.');
+  };
+
+  const handleExportPng = () => {
+    const url = canvasExportRef.current?.();
+    if (!url || !activePage) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activePage.title || 'study-page'}.png`;
+    a.click();
+    showToast('필기 이미지를 PNG로 저장했습니다.');
+  };
+
   const handleSaveObsidian = async () => {
     if (!activePage || !activeNb) return;
     try {
@@ -466,6 +496,7 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <StudyTimer />
           <span
             title={isOnline ? '온라인 (로컬 + 서버 동기화)' : '오프라인 (기기 내부 IndexedDB 저장)'}
             className={`hidden items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium sm:flex ${
@@ -536,6 +567,7 @@ export default function App() {
             onUpdatePage={updateActivePage}
             onAddPage={handleAddPage}
             onCloseMenus={() => setOpenMenu(null)}
+            canvasExportRef={canvasExportRef}
           />
         )}
 
@@ -638,21 +670,37 @@ export default function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 border-t border-[#DFDAD0] bg-[#F4F1EA] p-3">
-            <button
-              onClick={handleGenerateReview}
-              disabled={aiLoading}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C8] bg-[#FAF8F3] px-3 py-2.5 text-xs font-semibold hover:bg-[#EFECE4] disabled:opacity-50"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {aiLoading ? '정리 중...' : '요약·퀴즈 만들기'}
-            </button>
-            <button
-              onClick={handleSaveObsidian}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1F1D1A] px-3 py-2.5 text-xs font-semibold text-[#FAF8F3] hover:opacity-90"
-            >
-              <Save className="h-3.5 w-3.5" /> 옵시디언 저장
-            </button>
+          <div className="flex flex-col gap-2 border-t border-[#DFDAD0] bg-[#F4F1EA] p-3">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleExportPng}
+                className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#DDD6C8] bg-white px-2.5 py-2 text-xs font-medium text-[#5C564D] hover:bg-[#EFECE4]"
+              >
+                <Download className="h-3.5 w-3.5" /> 필기 PNG
+              </button>
+              <button
+                onClick={handleExportLocalMd}
+                className="flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#DDD6C8] bg-white px-2.5 py-2 text-xs font-medium text-[#5C564D] hover:bg-[#EFECE4]"
+              >
+                <Download className="h-3.5 w-3.5" /> 마크다운(.md)
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleGenerateReview}
+                disabled={aiLoading}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#DDD6C8] bg-[#FAF8F3] px-3 py-2.5 text-xs font-semibold hover:bg-[#EFECE4] disabled:opacity-50"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {aiLoading ? '정리 중...' : '요약·퀴즈 만들기'}
+              </button>
+              <button
+                onClick={handleSaveObsidian}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1F1D1A] px-3 py-2.5 text-xs font-semibold text-[#FAF8F3] hover:opacity-90"
+              >
+                <Save className="h-3.5 w-3.5" /> 옵시디언 저장
+              </button>
+            </div>
           </div>
         </aside>
       )}

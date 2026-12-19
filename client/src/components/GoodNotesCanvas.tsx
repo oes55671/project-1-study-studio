@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, GripHorizontal } from 'lucide-react';
 import type {
   PaperColor,
   PaperTemplate,
@@ -29,6 +29,7 @@ interface GoodNotesCanvasProps {
   onUpdatePage: (patch: Partial<StudyPage>, recordHistory?: boolean) => void;
   onAddPage: () => void;
   onCloseMenus: () => void;
+  canvasExportRef?: React.MutableRefObject<(() => string | null) | null>;
 }
 
 function drawSingleStroke(ctx: CanvasRenderingContext2D, s: VectorStroke, selected: boolean) {
@@ -40,7 +41,7 @@ function drawSingleStroke(ctx: CanvasRenderingContext2D, s: VectorStroke, select
   if (s.tool === 'shape' && s.points.length >= 2) {
     const a = s.points[0];
     const b = s.points[s.points.length - 1];
-    ctx.strokeStyle = s.color;
+    ctx.strokeStyle = selected ? '#2563EB' : s.color;
     ctx.lineWidth = s.width;
     ctx.beginPath();
     if (s.shapeKind === 'rect') {
@@ -95,20 +96,24 @@ function drawSingleStroke(ctx: CanvasRenderingContext2D, s: VectorStroke, select
     ctx.lineWidth = s.variant === 'underline' ? Math.max(6, s.width * 1.8) : Math.max(16, s.width * 4);
     ctx.beginPath();
     ctx.moveTo(s.points[0].x, s.points[0].y);
-    for (let i = 1; i < s.points.length - 1; i++) {
-      const midX = (s.points[i].x + s.points[i + 1].x) / 2;
-      const midY = (s.points[i].y + s.points[i + 1].y) / 2;
-      ctx.quadraticCurveTo(s.points[i].x, s.points[i].y, midX, midY);
+    if (s.points.length === 2) {
+      ctx.lineTo(s.points[1].x, s.points[1].y);
+    } else {
+      for (let i = 1; i < s.points.length - 1; i++) {
+        const midX = (s.points[i].x + s.points[i + 1].x) / 2;
+        const midY = (s.points[i].y + s.points[i + 1].y) / 2;
+        ctx.quadraticCurveTo(s.points[i].x, s.points[i].y, midX, midY);
+      }
+      const last = s.points[s.points.length - 1];
+      ctx.lineTo(last.x, last.y);
     }
-    const last = s.points[s.points.length - 1];
-    ctx.lineTo(last.x, last.y);
     ctx.stroke();
     ctx.restore();
     return;
   }
 
   if (s.tool === 'pencil') {
-    ctx.fillStyle = s.color;
+    ctx.fillStyle = selected ? '#2563EB' : s.color;
     const is4b = s.variant === '4b';
     const isHb = s.variant === 'hb';
     ctx.globalAlpha = is4b ? 0.62 : isHb ? 0.45 : 0.54;
@@ -132,6 +137,15 @@ function drawSingleStroke(ctx: CanvasRenderingContext2D, s: VectorStroke, select
   // Fountain or Ballpoint (Quadratic Bezier smoothed)
   ctx.strokeStyle = selected ? '#2563EB' : s.color;
   ctx.globalAlpha = 0.97;
+  if (s.points.length === 2) {
+    ctx.lineWidth = s.width;
+    ctx.beginPath();
+    ctx.moveTo(s.points[0].x, s.points[0].y);
+    ctx.lineTo(s.points[1].x, s.points[1].y);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
   for (let i = 1; i < s.points.length; i++) {
     const p0 = s.points[i - 1];
     const p1 = s.points[i];
@@ -170,18 +184,59 @@ function pointNearStroke(pt: { x: number; y: number }, s: VectorStroke, radius: 
   return false;
 }
 
+function splitStrokeByEraser(s: VectorStroke, pt: { x: number; y: number }, radius: number): VectorStroke[] {
+  if (s.tool === 'shape') {
+    return pointNearStroke(pt, s, radius) ? [] : [s];
+  }
+  const r = radius + s.width * 0.5;
+  const segments: StrokePoint[][] = [];
+  let current: StrokePoint[] = [];
+
+  for (const p of s.points) {
+    if (Math.hypot(p.x - pt.x, p.y - pt.y) > r) {
+      current.push(p);
+    } else {
+      if (current.length >= 2) segments.push(current);
+      current = [];
+    }
+  }
+  if (current.length >= 2) segments.push(current);
+
+  if (segments.length === 1 && segments[0].length === s.points.length) {
+    return [s];
+  }
+
+  return segments.map((pts, idx) => ({
+    ...s,
+    id: `${s.id}-p${idx}-${Math.random().toString(36).slice(2, 5)}`,
+    points: pts
+  }));
+}
+
 export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
-  const { page, tool, variants, shapeKind, eraser, color, lineWidth, zoom, setZoom, palmRejection, onUpdatePage, onAddPage, onCloseMenus } = props;
+  const {
+    page, tool, variants, shapeKind, eraser, color, lineWidth, zoom, setZoom,
+    palmRejection, onUpdatePage, onAddPage, onCloseMenus, canvasExportRef
+  } = props;
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeStrokeRef = useRef<VectorStroke | null>(null);
   const lassoPathRef = useRef<Array<{ x: number; y: number }>>([]);
   const lassoDragStartRef = useRef<{ x: number; y: number } | null>(null);
   const laserTrailRef = useRef<Array<{ x: number; y: number; t: number }>>([]);
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const snapTimerRef = useRef<number | null>(null);
+  const dragObjRef = useRef<{ kind: 'text' | 'sticky'; id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
+  const [snappedBadge, setSnappedBadge] = useState(false);
   const [, setRenderTick] = useState(0);
+
+  useEffect(() => {
+    if (!canvasExportRef) return;
+    canvasExportRef.current = () => canvasRef.current?.toDataURL('image/png') ?? null;
+  }, [canvasExportRef]);
 
   // Redraw vector canvas
   useEffect(() => {
@@ -205,7 +260,6 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
       drawSingleStroke(ctx, activeStrokeRef.current, false);
     }
 
-    // Lasso dashed loop
     if (lassoPathRef.current.length > 1) {
       ctx.save();
       ctx.strokeStyle = '#2563EB';
@@ -220,7 +274,6 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
       ctx.restore();
     }
 
-    // Laser trail
     const now = performance.now();
     laserTrailRef.current = laserTrailRef.current.filter((p) => now - p.t < 700);
     if (laserTrailRef.current.length > 1) {
@@ -241,7 +294,6 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
     }
   });
 
-  // Clear laser trail smoothly
   useEffect(() => {
     if (tool !== 'laser') return;
     const id = window.setInterval(() => {
@@ -249,6 +301,13 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
     }, 50);
     return () => window.clearInterval(id);
   }, [tool]);
+
+  const clearSnapTimer = () => {
+    if (snapTimerRef.current) {
+      window.clearTimeout(snapTimerRef.current);
+      snapTimerRef.current = null;
+    }
+  };
 
   const getPt = (e: React.PointerEvent<HTMLCanvasElement>): StrokePoint => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -259,21 +318,37 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
     };
   };
 
+  const applyErase = (pt: StrokePoint, recordHistory: boolean) => {
+    const r = eraser.size / 2;
+    let changed = false;
+    const nextStrokes: VectorStroke[] = [];
+
+    for (const s of page.strokes) {
+      if (eraser.highlighterOnly && s.tool !== 'highlighter' && s.tool !== 'tape') {
+        nextStrokes.push(s);
+        continue;
+      }
+      if (eraser.strokeMode) {
+        if (pointNearStroke(pt, s, r)) {
+          changed = true;
+        } else {
+          nextStrokes.push(s);
+        }
+      } else {
+        const parts = splitStrokeByEraser(s, pt, r);
+        if (parts.length !== 1 || parts[0] !== s) changed = true;
+        nextStrokes.push(...parts);
+      }
+    }
+    if (changed) {
+      onUpdatePage({ strokes: nextStrokes }, recordHistory);
+    }
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (palmRejection && e.pointerType === 'touch') return;
     onCloseMenus();
     const pt = getPt(e);
-
-    // Tap on Study Tape to toggle reveal/hide when using non-eraser or tape
-    if (tool === 'tape') {
-      const hitTape = [...page.strokes].reverse().find((s) => s.tool === 'tape' && pointNearStroke(pt, s, 14));
-      if (hitTape && e.detail >= 2) {
-        onUpdatePage({
-          strokes: page.strokes.map((s) => (s.id === hitTape.id ? { ...s, revealed: !s.revealed } : s))
-        });
-        return;
-      }
-    }
 
     if (tool === 'text') {
       const box: TextBoxItem = {
@@ -321,17 +396,10 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
 
     if (tool === 'eraser') {
       setCursorPos({ x: pt.x, y: pt.y });
-      const filtered = page.strokes.filter((s) => {
-        if (eraser.highlighterOnly && s.tool !== 'highlighter' && s.tool !== 'tape') return true;
-        return !pointNearStroke(pt, s, eraser.size / 2);
-      });
-      if (filtered.length !== page.strokes.length) {
-        onUpdatePage({ strokes: filtered }, true);
-      }
+      applyErase(pt, true);
       return;
     }
 
-    // Drawing stroke
     const variant =
       tool === 'fountain'
         ? variants.fountain
@@ -389,32 +457,44 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
     }
 
     if (tool === 'eraser') {
-      const filtered = page.strokes.filter((s) => {
-        if (eraser.highlighterOnly && s.tool !== 'highlighter' && s.tool !== 'tape') return true;
-        return !pointNearStroke(pt, s, eraser.size / 2);
-      });
-      if (filtered.length !== page.strokes.length) {
-        onUpdatePage({ strokes: filtered });
-      }
+      applyErase(pt, false);
       return;
     }
 
     if (activeStrokeRef.current) {
-      if (activeStrokeRef.current.tool === 'shape') {
-        activeStrokeRef.current.points = [activeStrokeRef.current.points[0], pt];
+      const s = activeStrokeRef.current;
+      if (s.tool === 'shape') {
+        s.points = [s.points[0], pt];
       } else {
         const coalesced = e.nativeEvent.getCoalescedEvents?.();
         if (coalesced && coalesced.length > 0) {
           const rect = e.currentTarget.getBoundingClientRect();
           for (const ce of coalesced) {
-            activeStrokeRef.current.points.push({
+            s.points.push({
               x: ((ce.clientX - rect.left) / rect.width) * PAGE_W,
               y: ((ce.clientY - rect.top) / rect.height) * PAGE_H,
               p: ce.pressure && ce.pressure > 0 ? ce.pressure : 0.5
             });
           }
         } else {
-          activeStrokeRef.current.points.push(pt);
+          s.points.push(pt);
+        }
+
+        // Hold-to-Snap straight line for highlighter, tape, fountain, ballpoint
+        if (s.tool === 'highlighter' || s.tool === 'tape' || s.tool === 'fountain' || s.tool === 'ballpoint') {
+          clearSnapTimer();
+          snapTimerRef.current = window.setTimeout(() => {
+            if (activeStrokeRef.current && activeStrokeRef.current.points.length >= 6) {
+              const first = activeStrokeRef.current.points[0];
+              const last = activeStrokeRef.current.points[activeStrokeRef.current.points.length - 1];
+              if (Math.hypot(last.x - first.x, last.y - first.y) > 30) {
+                activeStrokeRef.current.points = [first, last];
+                setSnappedBadge(true);
+                window.setTimeout(() => setSnappedBadge(false), 900);
+                setRenderTick((t) => t + 1);
+              }
+            }
+          }, 420);
         }
       }
       setRenderTick((t) => t + 1);
@@ -422,6 +502,7 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
   };
 
   const handlePointerUp = () => {
+    clearSnapTimer();
     if (tool === 'lasso') {
       if (lassoDragStartRef.current) {
         lassoDragStartRef.current = null;
@@ -445,25 +526,55 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
     if (activeStrokeRef.current) {
       const finished = activeStrokeRef.current;
       activeStrokeRef.current = null;
-      if (finished.points.length >= 2) {
+      const first = finished.points[0];
+      const last = finished.points[finished.points.length - 1];
+      const travel = first && last ? Math.hypot(last.x - first.x, last.y - first.y) : 0;
+
+      // Single short tap on Study Tape toggles reveal/hide cleanly
+      if (travel < 6 && first) {
+        const hitTape = [...page.strokes].reverse().find((s) => s.tool === 'tape' && pointNearStroke(first, s, 14));
+        if (hitTape) {
+          onUpdatePage({
+            strokes: page.strokes.map((s) => (s.id === hitTape.id ? { ...s, revealed: !s.revealed } : s))
+          });
+          setRenderTick((t) => t + 1);
+          return;
+        }
+      }
+
+      if (finished.points.length >= 2 && travel >= 2) {
         onUpdatePage({ strokes: [...page.strokes, finished] }, true);
       }
       setRenderTick((t) => t + 1);
     }
   };
 
-  const paperColorClass: Record<PaperColor, string> = {
-    ivory: 'gn-paper-ivory',
-    white: 'gn-paper-white',
-    dark: 'gn-paper-dark'
+  // Dragging TextBoxes and StickyNotes
+  const startDragObj = (kind: 'text' | 'sticky', id: string, origX: number, origY: number, e: React.PointerEvent) => {
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragObjRef.current = { kind, id, startX: e.clientX, startY: e.clientY, origX, origY };
   };
 
-  const templateClass: Record<PaperTemplate, string> = {
-    cornell: 'gn-tpl-cornell',
-    lined: 'gn-tpl-lined',
-    grid: 'gn-tpl-grid',
-    dotted: 'gn-tpl-dotted',
-    blank: ''
+  const moveDragObj = (e: React.PointerEvent) => {
+    const d = dragObjRef.current;
+    if (!d) return;
+    e.stopPropagation();
+    const nx = Math.max(8, Math.min(PAGE_W - 140, d.origX + (e.clientX - d.startX) / zoom));
+    const ny = Math.max(50, Math.min(PAGE_H - 80, d.origY + (e.clientY - d.startY) / zoom));
+    if (d.kind === 'text') {
+      onUpdatePage({
+        textBoxes: page.textBoxes.map((x) => (x.id === d.id ? { ...x, x: nx, y: ny } : x))
+      });
+    } else {
+      onUpdatePage({
+        stickyNotes: page.stickyNotes.map((x) => (x.id === d.id ? { ...x, x: nx, y: ny } : x))
+      });
+    }
+  };
+
+  const endDragObj = () => {
+    dragObjRef.current = null;
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -488,6 +599,20 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
     pinchStartRef.current = null;
   };
 
+  const paperColorClass: Record<PaperColor, string> = {
+    ivory: 'gn-paper-ivory',
+    white: 'gn-paper-white',
+    dark: 'gn-paper-dark'
+  };
+
+  const templateClass: Record<PaperTemplate, string> = {
+    cornell: 'gn-tpl-cornell',
+    lined: 'gn-tpl-lined',
+    grid: 'gn-tpl-grid',
+    dotted: 'gn-tpl-dotted',
+    blank: ''
+  };
+
   return (
     <div
       onTouchStart={handleTouchStart}
@@ -495,7 +620,12 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
       onTouchEnd={handleTouchEnd}
       className="flex h-full flex-col items-center overflow-auto px-4 pb-24 pt-6 sm:px-8"
     >
-      {/* Lasso Selection Action Bar */}
+      {snappedBadge && (
+        <div className="fixed top-28 left-1/2 z-40 -translate-x-1/2 rounded-full bg-[#1F1D1A]/85 px-3 py-1 text-[11px] font-medium text-[#FAF8F3]">
+          직선 자동 보정됨
+        </div>
+      )}
+
       {selectedIds.length > 0 && (
         <div className="mb-3 flex items-center gap-2 rounded-full border border-[#2563EB]/30 bg-white px-4 py-1.5 text-xs font-medium shadow-sm">
           <span className="text-[#2563EB]">{selectedIds.length}개 획 선택됨 (드래그하여 이동)</span>
@@ -508,33 +638,17 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
           >
             <Trash2 className="h-3 w-3" /> 삭제
           </button>
-          <button
-            onClick={() => setSelectedIds([])}
-            className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600"
-          >
+          <button onClick={() => setSelectedIds([])} className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">
             해제
           </button>
         </div>
       )}
 
-      {/* Zoomed Paper Sheet */}
-      <div
-        style={{
-          width: PAGE_W * zoom,
-          height: PAGE_H * zoom
-        }}
-        className="relative shrink-0 transition-[width,height] duration-150"
-      >
+      <div style={{ width: PAGE_W * zoom, height: PAGE_H * zoom }} className="relative shrink-0 transition-[width,height] duration-150">
         <div
-          style={{
-            width: PAGE_W,
-            height: PAGE_H,
-            transform: `scale(${zoom})`,
-            transformOrigin: 'top left'
-          }}
+          style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${zoom})`, transformOrigin: 'top left' }}
           className={`gn-paper relative rounded-[4px] border border-[#DFDAD0] ${paperColorClass[page.paperColor]} ${templateClass[page.template]}`}
         >
-          {/* Paper Top Header */}
           <div className="relative z-10 flex items-center justify-between px-7 pt-3.5 pb-2">
             <input
               value={page.title}
@@ -578,7 +692,6 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
             </div>
           )}
 
-          {/* PDF Textbook Background Layer */}
           {page.pdfBgDataUrl && (
             <img
               src={page.pdfBgDataUrl}
@@ -587,7 +700,6 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
             />
           )}
 
-          {/* Vector Drawing Canvas */}
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
@@ -601,21 +713,30 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
             }`}
           />
 
-          {/* Text Boxes Overlay */}
+          {/* Draggable Text Boxes */}
           {page.textBoxes.map((tb) => (
             <div
               key={tb.id}
               style={{ left: tb.x, top: tb.y, width: tb.width }}
               className="group absolute z-20 rounded-lg border border-transparent hover:border-[#2563EB]/40"
             >
-              <button
-                onClick={() =>
-                  onUpdatePage({ textBoxes: page.textBoxes.filter((x) => x.id !== tb.id) }, true)
-                }
-                className="absolute -top-2.5 -right-2.5 hidden rounded-full bg-rose-500 p-1 text-white group-hover:block"
+              <div
+                onPointerDown={(e) => startDragObj('text', tb.id, tb.x, tb.y, e)}
+                onPointerMove={moveDragObj}
+                onPointerUp={endDragObj}
+                className="flex cursor-grab items-center justify-between rounded-t-md bg-black/5 px-1.5 py-0.5 opacity-0 transition group-hover:opacity-100 active:cursor-grabbing"
               >
-                <Trash2 className="h-2.5 w-2.5" />
-              </button>
+                <GripHorizontal className="h-3 w-3 text-[#787166]" />
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onUpdatePage({ textBoxes: page.textBoxes.filter((x) => x.id !== tb.id) }, true);
+                  }}
+                  className="text-rose-500 hover:text-rose-700"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
               <textarea
                 value={tb.text}
                 onChange={(e) =>
@@ -631,21 +752,30 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
             </div>
           ))}
 
-          {/* Sticky Notes Overlay */}
+          {/* Draggable Sticky Notes */}
           {page.stickyNotes.map((sn) => (
             <div
               key={sn.id}
               style={{ left: sn.x, top: sn.y, backgroundColor: sn.bgColor }}
-              className="group absolute z-20 w-44 rounded-md p-2.5 shadow-md"
+              className="group absolute z-20 w-44 rounded-md shadow-md"
             >
-              <button
-                onClick={() =>
-                  onUpdatePage({ stickyNotes: page.stickyNotes.filter((x) => x.id !== sn.id) }, true)
-                }
-                className="absolute -top-2 -right-2 hidden rounded-full bg-rose-500 p-1 text-white group-hover:block"
+              <div
+                onPointerDown={(e) => startDragObj('sticky', sn.id, sn.x, sn.y, e)}
+                onPointerMove={moveDragObj}
+                onPointerUp={endDragObj}
+                className="flex cursor-grab items-center justify-between rounded-t-md bg-black/5 px-2 py-1 active:cursor-grabbing"
               >
-                <Trash2 className="h-2.5 w-2.5" />
-              </button>
+                <GripHorizontal className="h-3 w-3 text-[#787166]" />
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onUpdatePage({ stickyNotes: page.stickyNotes.filter((x) => x.id !== sn.id) }, true);
+                  }}
+                  className="text-rose-600"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
               <textarea
                 value={sn.text}
                 onChange={(e) =>
@@ -654,28 +784,21 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
                   })
                 }
                 placeholder="포스트잇 메모..."
-                className="w-full resize-none bg-transparent text-xs leading-relaxed text-[#3E3A34] focus:outline-none"
+                className="w-full resize-none bg-transparent p-2.5 text-xs leading-relaxed text-[#3E3A34] focus:outline-none"
                 rows={4}
               />
             </div>
           ))}
 
-          {/* Live Eraser Preview Ring */}
           {tool === 'eraser' && cursorPos && (
             <div
               className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#1F1D1A]/60 bg-[#FAF8F3]/40"
-              style={{
-                left: cursorPos.x,
-                top: cursorPos.y,
-                width: eraser.size,
-                height: eraser.size
-              }}
+              style={{ left: cursorPos.x, top: cursorPos.y, width: eraser.size, height: eraser.size }}
             />
           )}
         </div>
       </div>
 
-      {/* Quick Add Page Button */}
       <button
         onClick={onAddPage}
         className="mt-6 flex items-center gap-2 rounded-full border border-dashed border-[#C7BFAE] bg-[#FAF8F3]/85 px-6 py-2.5 text-sm font-medium text-[#5C564D] transition hover:border-[#1F1D1A] hover:bg-[#FAF8F3] hover:text-[#1F1D1A]"
