@@ -28,8 +28,11 @@ export default function LibraryView({
 
   return (
     <div className="flex h-screen flex-col bg-[#EFECE6] text-[#1F1D1A]">
-      {/* Library Header */}
-      <header className="border-b border-[#DFDAD0] bg-[#FAF8F3]/90 px-6 py-4 backdrop-blur-md">
+      {/* Library Header (iPad Safe Area top padding) */}
+      <header
+        style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}
+        className="border-b border-[#DFDAD0] bg-[#FAF8F3]/90 px-6 pb-4 backdrop-blur-md"
+      >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F1D1A] text-[#FAF8F3]">

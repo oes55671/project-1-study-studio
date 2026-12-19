@@ -390,8 +390,11 @@ export default function App() {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#ECEAE4] text-[#1F1D1A]">
-      {/* GoodNotes Top Navigation & Multi-Tab Bar */}
-      <header className="flex items-center justify-between gap-2 border-b border-[#DFDAD0] bg-[#F4F1EA] px-3 py-1.5">
+      {/* GoodNotes Top Navigation & Multi-Tab Bar (iPad Safe Area) */}
+      <header
+        style={{ paddingTop: 'max(0.45rem, env(safe-area-inset-top))' }}
+        className="flex items-center justify-between gap-2 border-b border-[#DFDAD0] bg-[#F4F1EA] px-3 pb-1.5"
+      >
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => setView('library')}

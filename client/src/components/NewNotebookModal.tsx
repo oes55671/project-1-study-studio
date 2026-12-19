@@ -60,9 +60,21 @@ export default function NewNotebookModal({ onClose, onCreate }: NewNotebookModal
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="예: 자료구조, 영어 단어, 자격증 필기"
+              placeholder="예: 재배학, 작물생리학, 농촌지도론"
               className="w-full rounded-xl border border-[#DFDAD0] bg-white px-3.5 py-2.5 text-sm focus:border-[#1F1D1A] focus:outline-none"
             />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {['재배학', '작물생리학', '토양학', '식물병리학', '농촌지도론', '농업경영학', '기출 오답노트'].map((subj) => (
+                <button
+                  type="button"
+                  key={subj}
+                  onClick={() => setName(subj)}
+                  className="rounded-full border border-[#DFDAD0] bg-[#F2EFE8] px-2.5 py-1 text-[11px] font-medium text-[#5C564D] hover:bg-[#E7E1D5] hover:text-[#1F1D1A]"
+                >
+                  + {subj}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div>

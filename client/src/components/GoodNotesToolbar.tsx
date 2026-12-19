@@ -176,34 +176,34 @@ export default function GoodNotesToolbar(props: GoodNotesToolbarProps) {
         </div>
 
         {/* Clean 6 Primary Tools + More (+) */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 overflow-x-auto">
           {primaryTools.map(({ id, icon: Icon, label, hasMenu }) => (
             <button
               key={id}
               onClick={() => handleToolClick(id, hasMenu)}
               title={label}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
                 tool === id
                   ? 'bg-[#1F1D1A] text-[#FAF8F3] shadow-2xs'
                   : 'text-[#5C564D] hover:bg-[#ECE7DC]'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden sm:inline">{label}</span>
-              {hasMenu && tool === id && <ChevronDown className="h-3 w-3 opacity-75" />}
+              {hasMenu && tool === id && <ChevronDown className="h-3 w-3 shrink-0 opacity-75" />}
             </button>
           ))}
 
           <button
             onClick={() => setOpenMenu(openMenu === 'extra' ? null : 'extra')}
             title="추가 도구 (암기테이프·도형·텍스트·포스트잇·레이저)"
-            className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium transition ${
+            className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition ${
               isExtraActive || openMenu === 'extra'
                 ? 'bg-[#1F1D1A] text-[#FAF8F3]'
                 : 'bg-[#EFECE4] text-[#5C564D] hover:bg-[#E5DFD3]'
             }`}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden md:inline">도구</span>
           </button>
         </div>
@@ -252,13 +252,13 @@ export default function GoodNotesToolbar(props: GoodNotesToolbarProps) {
           <button
             onClick={() => setPalmRejection(!palmRejection)}
             title={palmRejection ? 'Apple Pencil 전용 (손바닥 방지 ON)' : '터치 필기 허용 (손바닥 방지 OFF)'}
-            className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition ${
+            className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium transition ${
               palmRejection
                 ? 'bg-[#2D5A3D] text-[#FAF8F3]'
                 : 'bg-[#EFECE4] text-[#5C564D] hover:bg-[#E5DFD3]'
             }`}
           >
-            <Hand className="h-3.5 w-3.5" />
+            <Hand className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden lg:inline">{palmRejection ? '펜 전용' : '터치'}</span>
           </button>
         </div>
