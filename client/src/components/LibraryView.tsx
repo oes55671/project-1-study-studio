@@ -161,9 +161,11 @@ export default function LibraryView({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        onDeleteNotebook(nb.id);
+                        if (window.confirm(`"${nb.name}" 노트북을 삭제할까요?`)) {
+                          onDeleteNotebook(nb.id);
+                        }
                       }}
-                      className="hidden rounded-full p-1 hover:bg-black/25 group-hover:block"
+                      className="rounded-full bg-black/20 p-1.5 hover:bg-black/35"
                       title="노트북 삭제"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

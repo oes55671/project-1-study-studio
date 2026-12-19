@@ -724,7 +724,7 @@ export default function GoodNotesCanvas(props: GoodNotesCanvasProps) {
                 onPointerDown={(e) => startDragObj('text', tb.id, tb.x, tb.y, e)}
                 onPointerMove={moveDragObj}
                 onPointerUp={endDragObj}
-                className="flex cursor-grab items-center justify-between rounded-t-md bg-black/5 px-1.5 py-0.5 opacity-0 transition group-hover:opacity-100 active:cursor-grabbing"
+                className="flex cursor-grab items-center justify-between rounded-t-md bg-black/5 px-1.5 py-0.5 opacity-80 transition active:cursor-grabbing"
               >
                 <GripHorizontal className="h-3 w-3 text-[#787166]" />
                 <button

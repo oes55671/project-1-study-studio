@@ -63,7 +63,8 @@ export default function PageThumbnailsModal({
                         e.stopPropagation();
                         onDeletePage(pg.id);
                       }}
-                      className="hidden rounded-md p-1 text-rose-600 hover:bg-rose-50 group-hover:block"
+                      title="페이지 삭제"
+                      className="rounded-md bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

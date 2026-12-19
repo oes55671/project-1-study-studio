@@ -12,7 +12,8 @@ import {
   Check,
   Wifi,
   WifiOff,
-  Download
+  Download,
+  Trash2
 } from 'lucide-react';
 import StudyTimer from './components/StudyTimer';
 import type { PaperColor, PaperTemplate, ShapeKind, StudyNotebook, StudyPage } from './types/notebook';
@@ -595,6 +596,19 @@ export default function App() {
               <ChevronRight className="h-4 w-4" />
             </button>
             <div className="mx-1 h-4 w-px bg-[#DDD6C8]" />
+            {activeNb.pages.length > 1 && (
+              <button
+                onClick={() => {
+                  if (window.confirm('현재 페이지를 삭제할까요?')) {
+                    handleDeletePage(activePage.id);
+                  }
+                }}
+                title="현재 페이지 삭제"
+                className="rounded-full p-1.5 text-rose-600 hover:bg-rose-50"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
             <button
               onClick={handleAddPage}
               className="flex items-center gap-1 rounded-full bg-[#1F1D1A] px-3 py-1.5 text-xs font-semibold text-[#FAF8F3] hover:opacity-90"
