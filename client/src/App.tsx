@@ -57,7 +57,7 @@ export default function App() {
   const [color, setColor] = useState('#1F1D1A');
   const [lineWidth, setLineWidth] = useState(4);
   const [zoom, setZoom] = useState(1);
-  const [palmRejection, setPalmRejection] = useState(false);
+  const [palmRejection, setPalmRejection] = useState(true);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
 

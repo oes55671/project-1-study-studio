@@ -251,7 +251,7 @@ export default function GoodNotesToolbar(props: GoodNotesToolbarProps) {
           </div>
           <button
             onClick={() => setPalmRejection(!palmRejection)}
-            title={palmRejection ? 'Apple Pencil 전용 (손바닥 방지 ON)' : '터치 필기 허용 (손바닥 방지 OFF)'}
+            title={palmRejection ? '손가락=스크롤 / Apple Pencil=필기 (ON)' : '손가락으로도 필기 가능 (스크롤 OFF)'}
             className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium transition ${
               palmRejection
                 ? 'bg-[#2D5A3D] text-[#FAF8F3]'
@@ -259,7 +259,7 @@ export default function GoodNotesToolbar(props: GoodNotesToolbarProps) {
             }`}
           >
             <Hand className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden lg:inline">{palmRejection ? '펜 전용' : '터치'}</span>
+            <span className="hidden sm:inline">{palmRejection ? '손가락 스크롤' : '터치 필기'}</span>
           </button>
         </div>
       </div>
